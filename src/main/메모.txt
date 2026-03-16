@@ -32,3 +32,13 @@ for (Diary d : diaryList)
 @{/diary(page=${i}}
 
 -> /diary?page=1
+
+restful 방식
+@RequestBody DTO 매개변수 - DTO (가장 기본)
+
+@RequestBody DTO 매개변수 -> ResponseEntity<DTO>
+(실무 일반적)
+
+@RequestBody Map -> Map (급하게 만들 때)
+
+@RequestBody List<DTO> -> List, ResponseEntity

@@ -4,6 +4,12 @@
       layout:decorate="~{layout/layout}">
 
 <div layout:fragment="main">
+    <head>
+        <meta name="_csrf" th:content="${_csrf.token}"/>
+        <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    </head>
+
+
 
     <main class="flex-grow px-6 py-10 md:py-14">
         <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -114,10 +120,9 @@
                     </div>
 
                     <!-- 댓글 작성 -->
-                    <form th:action="@{/comment}" method="post" class="space-y-4">
-                        <input type="hidden" name="diaryId" th:value="${diary.id}">
+                    <form id="commentForm" method="post" class="space-y-4">
 
-                        <textarea name="content"
+                        <textarea id="cmtContent"
                                   rows="4"
                                   placeholder="공감이나 응원의 말을 남겨주세요"
                                   class="w-full rounded-2xl border border-stone-300 px-4 py-3 resize-none outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-200"></textarea>
@@ -131,7 +136,8 @@
                     </form>
 
                     <!-- 댓글 목록 -->
-                    <div class="mt-8 space-y-6">
+                    <div id="commentList" class="mt-8 space-y-6">
+
 
                         <div th:if="${diary.commentDtoList == null or #lists.isEmpty(diary.commentDtoList)}"
                              class="rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 p-6 text-center text-sm text-stone-500">
@@ -210,6 +216,7 @@
                         </div>
 
                         <div class="flex-1 min-w-0">
+                            <input type="hidden" name="diaryId" th:value="${diary.id}">
                             <p class="text-base font-bold text-stone-800" th:text="${diary.writerName}">전계림</p>
                             <p class="text-sm text-stone-500 truncate"
                                th:text="${diary.writerEmail != null ? diary.writerEmail : '사용자'}">
@@ -219,12 +226,11 @@
                     </div>
 
                     <div class="mt-5">
-                        <form th:action="@{/follow/{memberId}(memberId=${diary.writerId})}" method="post">
-                            <button type="submit"
-                                    class="w-full px-4 py-3 rounded-2xl bg-rose-400 text-white font-semibold hover:bg-rose-500 transition shadow-sm">
-                                팔로우 신청
-                            </button>
-                        </form>
+                        <input type="hidden" name="writerId" th:value="${diary.writerId}">
+                        <button type="button" id="followBt"
+                                class="w-full px-4 py-3 rounded-2xl bg-rose-400 text-white font-semibold hover:bg-rose-500 transition shadow-sm">
+                            팔로우 신청
+                        </button>
                     </div>
                 </section>
 
@@ -247,12 +253,12 @@
 
                     <div class="mt-5">
 
-                            <button type="button" id="empathyBt"
-                                    th:data-isEmpathy="${diary.empathizedByMe}"
-                                    th:text="${diary.empathizedByMe ? '공감 회수' : '공감 보내기'}"
-                                    class="w-full px-4 py-3 rounded-2xl bg-white border border-rose-200 text-rose-600 font-semibold hover:bg-rose-50 transition">
-                                공감 보내기
-                            </button>
+                        <button type="button" id="empathyBt"
+                                th:data-isEmpathy="${diary.empathizedByMe}"
+                                th:text="${diary.empathizedByMe ?  '공감 회수' : '공감 보내기'}"
+                                class="w-full px-4 py-3 rounded-2xl bg-white border border-rose-200 text-rose-600 font-semibold hover:bg-rose-50 transition">
+                            공감 보내기
+                        </button>
 
                     </div>
                 </section>
@@ -306,34 +312,151 @@
     </main>
 
     <script>
+
+        // 댓글 작성
+        document.getElementById("commentForm").addEventListener("submit",
+            async function (e){
+                e.preventDefault();
+
+                const diaryId = document.querySelector("input[name='diaryId']").value;
+                const content = document.getElementById("cmtContent").value;
+                const token = $("meta[name='_csrf']").attr("content");
+                const header = $("meta[name='_csrf_header']").attr("content");
+
+                const data = { diaryId : Number(diaryId), content:content}
+
+                try{
+                    const response = await fetch("/api/comment",
+                        {
+                            method : "POST",
+                            headers : {
+                                "Content-type": "application/json",
+                                [header]:token
+                            },
+                            body: JSON.stringify(data)
+                        }
+                    );
+                    if( !response.ok){ // 전송하고 서버내부에서 오류 있다면
+                        const errorText = await response.text();
+                        alert( errorText || "댓글 등록에 실패");
+                        return;
+                    }
+                    const res = await response.json(); // 성공했다면
+
+                    const html = `
+                    <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+
+                            <div class="flex items-start justify-between gap-4">
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-semibold text-stone-800">
+                                        ${res.writerName}
+                                    </span>
+
+                                    <span class="text-xs text-stone-500">
+                                        ${res.createdAt}
+                                    </span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <!-- 본인 댓글 삭제 -->
+                                    <form action="/comment/delete?id=${res.id}"
+                                          method="post"
+                                          onsubmit="return confirm('댓글을 삭제하시겠습니까?');">
+                                        <button type="submit"
+                                                class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 border border-rose-200 hover:bg-rose-50 transition">
+                                            삭제
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <p class="mt-4 text-sm leading-7 text-stone-700">
+                               ${res.content}
+                            </p>
+                        </div>
+                `;
+                    document.getElementById("commentList").insertAdjacentHTML("afterbegin", html);
+
+                } catch (error){
+                    console.log(error);
+                }
+            })
+
+
+
+
+        //팔로우 버튼
+        $("#followBt").click(
+            function(){
+                const data = { id : $("input[name=writerId]").val() }
+                const token = $("meta[name='_csrf']").attr("content");
+                const header = $("meta[name='_csrf_header']").attr("content");
+
+                $.ajax( {
+                    url : "/api/follow",
+                    method : "POST" ,
+                    contentType : "application/json",
+                    data : JSON.stringify(data),
+                    beforeSend : function(xhr){
+                        xhr.setRequestHeader(header, token);
+                    },
+                    success : function(res){
+                        console.log(res);
+                        $("#followBt").text(res.isFollow ? '팔로우 취소' : '팔로우 신청')
+                    },
+                    error : function(xhr){
+                        console.log("실패", xhr.status);
+                    }
+                } );
+            }
+        );
+
+        //공감 버튼
         $("#empathyBt").click(
             function() {
                 // 화면의 공감수 증감 해주기
-                let count = Number( $("#empathyCount").data("count") ); // 현재 공감수
-                let isEmpathy = $(this).data("isempathy"); // 로그인한 사람의 공감여부
-                if( isEmpathy === false)
-                    count++;
-                else
-                    count--;
-                // 화면의 공감수 변경
-                $("#empathyCount").text(count);
-                $("#empathyCount").data("count",count);
-                $(this).text(isEmpathy ? '공감 보내기' : '공감 회수');
-                $(this).data("isempathy", !isEmpathy);
+                // let count = Number( $("#empathyCount").data("count") ); // 현재 공감수
+                // let isEmpathy = $(this).data("isempathy"); // 로그인한 사람의 공감여부
+                // if( isEmpathy === false)
+                //     count++;
+                // else
+                //     count--;
+                // // 화면의 공감수 변경
+                // $("#empathyCount").text(count);
+                // $("#empathyCount").data("count",count);
+                // $(this).text(isEmpathy ? '공감 보내기' : '공감 회수');
+                // $(this).data("isempathy",!isEmpathy);
 
                 const data = { id : $("input[name=diaryId]").val() }
-
+                //  { id : 4 }
                 // 서버에 값 보내기
-                $.ajax({
-                   url : "/api/empathy",
-                   method : "POST",
-                   contentType : "application/json",
-                   data : JSON.stringify(data)
-                });
+                const token = $("meta[name='_csrf']").attr("content");
+                const header = $("meta[name='_csrf_header']").attr("content");
+
+                $.ajax( {
+                    url : "/api/empathy",
+                    method : "POST" ,
+                    contentType : "application/json",
+                    data : JSON.stringify(data),
+                    beforeSend : function(xhr){
+                        xhr.setRequestHeader(header, token);
+                    },
+                    success : function(res){
+                        console.log(res);
+                        $("#empathyCount").text(res.count);
+                        $("#empathyBt").text(res.isLike ? '공감 회수' : '공감 보내기')
+                    },
+                    error : function(xhr){
+                        console.log("실패", xhr.status);
+                    }
+                } );
             }
         );
 
     </script>
+
 </div>
 
 </html>

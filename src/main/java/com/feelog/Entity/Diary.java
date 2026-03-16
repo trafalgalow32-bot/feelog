@@ -19,7 +19,7 @@ public class Diary {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="member_id", nullable = false)
+    @JoinColumn(name="member_id" ,nullable = false)
     private Member member;
 
     // 일기 날짜
@@ -49,8 +49,8 @@ public class Diary {
     // 공개 여부
     private Boolean publicVisible = false;
 
-//    // 댓글 허용 여부
-//    private Boolean allowCommentAndEmpathy = false;
+    // 댓글 허용 여부
+    private Boolean allowComment = false;
 
     // 나에게 한마디
     @Column(length = 200)
